@@ -1,0 +1,14 @@
+<Project>
+  <!-- Shared settings applied to every project under /backend. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- CA1716/CA1711: naming rules that clash with domain names like "Shelf"/"Loan". CA1848: LoggerMessage perf (adopted in Phase 3). -->
+    <NoWarn>$(NoWarn);CA1716;CA1711;CA1848;CA2007</NoWarn>
+  </PropertyGroup>
+</Project>

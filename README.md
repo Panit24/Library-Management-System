@@ -1,1 +1,63 @@
-# Library-Management-System
+# Library Management System
+
+A learning project that builds an enterprise-style library system with **ASP.NET Core 8 Web API**, **React + TypeScript** and **PostgreSQL**. It uses a three-tier modular monolith and is tested with xUnit and Testcontainers, with a Docker Compose setup for running and testing everything.
+
+> 🚧 **Work in progress.** The project is built in 12 reviewed phases. The full README, with all 17 required sections, is completed in Phase 12.
+
+## Progress
+
+| Phase | Topic | Status | Notes |
+|---|---|---|---|
+| 1 | Requirements analysis & architecture | ✅ | [docs/phase-01-architecture.md](docs/phase-01-architecture.md) |
+| 2 | Database schema & ERD | ✅ | [docs/phase-02-database.md](docs/phase-02-database.md), [docs/erd.md](docs/erd.md) |
+| 3 | Backend solution setup & infrastructure | ⏳ | |
+| 4 | Authentication & authorization | ⏳ | |
+| 5 | Book inventory management | ⏳ | |
+| 6 | Search, filtering, pagination, sorting | ⏳ | |
+| 7 | Borrowing & returning | ⏳ | |
+| 8 | Transaction history | ⏳ | |
+| 9 | React frontend | ⏳ | |
+| 10 | Unit & integration tests | ⏳ | |
+| 11 | Docker & end-to-end testing | ⏳ | |
+| 12 | Final documentation & code review | ⏳ | |
+
+## Repository layout (so far)
+
+```
+backend/
+  src/Library.Domain/           Business layer (core): entities and domain rules
+  src/Library.Infrastructure/   Data access layer: EF Core 8 + Npgsql, migrations
+database/
+  schema.sql                    PostgreSQL creation script (generated from migrations)
+  seed.sql                      Idempotent demo data
+  tests/verify-constraints.sql  Database integrity self-tests
+docs/                           Requirements, architecture, ERD, per-phase learning logs
+```
+
+## Quick start: local database (Phase 2)
+
+Prerequisites: the **.NET 8 SDK**, and PostgreSQL running on `localhost:5432` with user `postgres`.
+
+```bash
+createdb -h localhost -U postgres library-management-system
+
+cd backend
+dotnet tool restore
+dotnet ef database update --project src/Library.Infrastructure --startup-project src/Library.Infrastructure
+
+cd ..
+psql -h localhost -U postgres -d library-management-system -f database/seed.sql
+psql -h localhost -U postgres -d library-management-system -f database/tests/verify-constraints.sql
+```
+
+If your database uses a different connection, set `LIBRARY_DB_CONNECTION`, for example:
+`export LIBRARY_DB_CONNECTION="Host=localhost;Database=library-management-system;Username=postgres;Password=..."`
+
+### Demo accounts (development only)
+
+| Email | Password | Role |
+|---|---|---|
+| admin@library.local | Admin123! | Admin |
+| librarian@library.local | Librarian123! | Librarian |
+| alice@library.local | Member123! | Member |
+| bob@library.local | Member123! | Member |

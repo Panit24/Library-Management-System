@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BUSINESS LAYER (core): entities and domain rules. Deliberately has ZERO package references. -->
+  <PropertyGroup>
+    <RootNamespace>Library.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>
