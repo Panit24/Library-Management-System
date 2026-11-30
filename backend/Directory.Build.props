@@ -9,6 +9,9 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- CA1716/CA1711: naming rules that clash with domain names like "Shelf"/"Loan". CA1848: LoggerMessage perf (adopted in Phase 3). -->
+    <!-- Culture-independent formatting everywhere (this Mac uses th-TH / Buddhist calendar). Also lets the
+         Docker image skip ICU. An API should never format data with the server's locale. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
     <NoWarn>$(NoWarn);CA1716;CA1711;CA1848;CA2007</NoWarn>
   </PropertyGroup>
 </Project>

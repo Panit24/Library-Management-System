@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fast, isolated tests: no database, no HTTP server. Dependencies are faked with NSubstitute. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Library.Domain\Library.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Library.Application\Library.Application.csproj" />
+    <ProjectReference Include="..\..\src\Library.Api\Library.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+  </ItemGroup>
+</Project>

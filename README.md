@@ -10,7 +10,7 @@ A learning project that builds an enterprise-style library system with **ASP.NET
 |---|---|---|---|
 | 1 | Requirements analysis & architecture | ✅ | [docs/phase-01-architecture.md](docs/phase-01-architecture.md) |
 | 2 | Database schema & ERD | ✅ | [docs/phase-02-database.md](docs/phase-02-database.md), [docs/erd.md](docs/erd.md) |
-| 3 | Backend solution setup & infrastructure | ⏳ | |
+| 3 | Backend solution setup & infrastructure | ✅ | [docs/phase-03-backend-infrastructure.md](docs/phase-03-backend-infrastructure.md) |
 | 4 | Authentication & authorization | ⏳ | |
 | 5 | Book inventory management | ⏳ | |
 | 6 | Search, filtering, pagination, sorting | ⏳ | |
