@@ -28,4 +28,25 @@ public static class RoleNames
     public const string Admin = "Admin";
     public const string Librarian = "Librarian";
     public const string Member = "Member";
+
+    public static IReadOnlyList<string> All { get; } = [Admin, Librarian, Member];
+
+    public static short ToId(string roleName) => roleName switch
+    {
+        Admin => Role.AdminId,
+        Librarian => Role.LibrarianId,
+        Member => Role.MemberId,
+        _ => throw new ArgumentOutOfRangeException(nameof(roleName), roleName, "Unknown role."),
+    };
+
+    public static string FromId(short roleId) => roleId switch
+    {
+        Role.AdminId => Admin,
+        Role.LibrarianId => Librarian,
+        Role.MemberId => Member,
+        _ => throw new ArgumentOutOfRangeException(nameof(roleId), roleId, "Unknown role id."),
+    };
+
+    /// <summary>Librarians and administrators share the "staff" capabilities (Librarian / Administrator in the requirements).</summary>
+    public static bool IsStaff(string? roleName) => roleName is Admin or Librarian;
 }

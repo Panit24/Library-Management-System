@@ -21,6 +21,7 @@ try
     // ---- Composition root: each tier registers its own services -----------------------------------------
     builder.Services
         .AddPresentation(builder.Configuration)  // Presentation: controllers, ProblemDetails, Swagger, CORS
+        .AddSecurity(builder.Configuration, builder.Environment) // JWT authentication, RBAC policies, rate limiting
         .AddApplication()                        // Business: use cases, validators
         .AddInfrastructure();                    // Data access: EF Core / PostgreSQL, health checks
 
@@ -39,7 +40,9 @@ try
     }
 
     app.UseCors(CorsOptions.PolicyName);
-    // Authentication / authorization middleware are added in Phase 4.
+    app.UseRateLimiter();
+    app.UseAuthentication();                         // who are you? (validates the Bearer token)
+    app.UseAuthorization();                          // are you allowed? (policies / fallback policy)
 
     app.MapControllers();
 
@@ -48,12 +51,12 @@ try
     {
         Predicate = _ => false,
         ResponseWriter = HealthCheckResponseWriter.WriteAsync,
-    });
+    }).AllowAnonymous();
     app.MapHealthChecks("/health/ready", new HealthCheckOptions
     {
         Predicate = check => check.Tags.Contains(Library.Infrastructure.DependencyInjection.ReadinessTag),
         ResponseWriter = HealthCheckResponseWriter.WriteAsync,
-    });
+    }).AllowAnonymous();
 
     await app.RunAsync();
 }

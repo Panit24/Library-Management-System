@@ -50,13 +50,18 @@ public class ErrorHandlingTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Unknown_route_returns_problem_details_404()
+    public async Task Unknown_route_returns_401_to_anonymous_callers_and_404_problem_details_to_authenticated_ones()
     {
-        using var client = fixture.CreateClient();
+        // Fallback authorization policy also covers unmatched URLs: anonymous callers can't probe which routes exist.
+        using var anonymous = fixture.CreateClient();
+        (await anonymous.GetAsync("/api/v1/does-not-exist")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
-        var response = await client.GetAsync("/api/v1/does-not-exist");
-
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+        var (client, _) = await fixture.CreateAuthenticatedClientAsync(Library.Domain.Identity.RoleNames.Member);
+        using (client)
+        {
+            var response = await client.GetAsync("/api/v1/does-not-exist");
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+        }
     }
 }

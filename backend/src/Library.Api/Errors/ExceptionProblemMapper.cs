@@ -28,6 +28,8 @@ public static class ExceptionProblemMapper
 
             BadHttpRequestException badRequest => Problem(badRequest.StatusCode, "Bad request.", badRequest.Message),
 
+            AuthenticationFailedException => Problem(StatusCodes.Status401Unauthorized, "Authentication failed.", exception.Message),
+
             NotFoundException => Problem(StatusCodes.Status404NotFound, "Resource not found.", exception.Message),
 
             // Business-rule violations (domain) and state conflicts (application) are both 409 Conflict.

@@ -1,4 +1,8 @@
+using Library.Application.Common.Interfaces;
+using Library.Application.Identity;
+using Library.Infrastructure.Identity;
 using Library.Infrastructure.Persistence;
+using Library.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -30,6 +34,23 @@ public static class DependencyInjection
                 builder,
                 serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString,
                 serviceProvider.GetRequiredService<TimeProvider>()));
+
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserRepository, UserRepository>();
+
+        // ---- Security -------------------------------------------------------------------------------------
+        services.AddOptions<JwtOptions>()
+            .BindConfiguration(JwtOptions.SectionName)
+            .Validate(o => System.Text.Encoding.UTF8.GetByteCount(o.SigningKey) >= 32,
+                "Jwt:SigningKey must be configured and at least 32 bytes long (use user-secrets or an environment variable).")
+            .Validate(o => o.ExpiryMinutes is > 0 and <= 1440, "Jwt:ExpiryMinutes must be between 1 and 1440.")
+            .ValidateOnStart();
+        services.AddOptions<PasswordHashingOptions>()
+            .BindConfiguration(PasswordHashingOptions.SectionName)
+            .Validate(o => o.WorkFactor is >= 4 and <= 16, "PasswordHashing:WorkFactor must be between 4 and 16.")
+            .ValidateOnStart();
+        services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
         // Readiness: "can this instance serve traffic?" → requires the database.
         services.AddHealthChecks()

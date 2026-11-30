@@ -20,6 +20,7 @@ public sealed class LibraryApiFactory(string connectionString) : WebApplicationF
         builder.UseSetting("Swagger:Enabled", "true");
         builder.UseSetting("Jwt:SigningKey", TestJwtSigningKey);
         builder.UseSetting("RateLimiting:AuthPermitLimit", "10000");
+        builder.UseSetting("PasswordHashing:WorkFactor", "4"); // fast hashing in tests (production: 12)
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
         builder.UseSetting("Serilog:WriteTo:File:Args:path", Path.Combine(Path.GetTempPath(), "library-api-tests", "log-.json"));
 

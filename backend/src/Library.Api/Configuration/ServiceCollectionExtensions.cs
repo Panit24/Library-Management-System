@@ -49,6 +49,20 @@ public static class ServiceCollectionExtensions
                 Description = "Three-tier ASP.NET Core 8 Web API for the Library Management System.",
             });
 
+            // "Authorize" button in Swagger UI: paste the accessToken from POST /api/v1/auth/login.
+            var bearer = new OpenApiSecurityScheme
+            {
+                Name = "Authorization",
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                In = ParameterLocation.Header,
+                Description = "JWT access token from /api/v1/auth/login",
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" },
+            };
+            options.AddSecurityDefinition("Bearer", bearer);
+            options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = [] });
+
             var xmlFile = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
             if (File.Exists(xmlFile))
             {

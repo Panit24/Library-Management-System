@@ -1,4 +1,5 @@
 using FluentValidation;
+using Library.Application.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Library.Application;
@@ -14,7 +15,10 @@ public static class DependencyInjection
         // Every AbstractValidator<T> in this assembly becomes injectable as IValidator<T>.
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
 
-        // Application services are registered here as they are added (Phase 4+).
+        // Scoped = one instance per HTTP request, sharing that request's DbContext / unit of work.
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
+
         return services;
     }
 }
