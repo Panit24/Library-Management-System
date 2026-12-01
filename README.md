@@ -15,7 +15,7 @@ A learning project that builds an enterprise-style library system with **ASP.NET
 | 5 | Book inventory management | ✅ | [docs/phase-05-inventory.md](docs/phase-05-inventory.md) |
 | 6 | Search, filtering, pagination, sorting | ✅ | [docs/phase-06-search.md](docs/phase-06-search.md) |
 | 7 | Borrowing & returning | ✅ | [docs/phase-07-borrowing.md](docs/phase-07-borrowing.md) |
-| 8 | Transaction history | ⏳ | |
+| 8 | Transaction history | ✅ | [docs/phase-08-history.md](docs/phase-08-history.md) |
 | 9 | React frontend | ⏳ | |
 | 10 | Unit & integration tests | ⏳ | |
 | 11 | Docker & end-to-end testing | ⏳ | |

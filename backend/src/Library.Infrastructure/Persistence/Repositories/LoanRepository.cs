@@ -117,9 +117,11 @@ internal sealed class LoanRepository(LibraryDbContext context) : ILoanRepository
     }
 
     // History must include loans of books/copies that were later withdrawn (soft-deleted): ignore the filters.
-    private IQueryable<Loan> History() => context.Loans.AsNoTracking().IgnoreQueryFilters();
+    private IQueryable<Loan> History() => History(context);
 
-    private static Expression<Func<Loan, LoanDto>> ToDto(DateTimeOffset now) => l => new LoanDto(
+    internal static IQueryable<Loan> History(LibraryDbContext context) => context.Loans.AsNoTracking().IgnoreQueryFilters();
+
+    internal static Expression<Func<Loan, LoanDto>> ToDto(DateTimeOffset now) => l => new LoanDto(
         l.Id,
         l.BookId,
         l.Book!.Title,

@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IBookRepository, BookRepository>();
         services.AddScoped<ILoanRepository, LoanRepository>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
         services.AddScoped(typeof(ILookupRepository<>), typeof(LookupRepository<>)); // open generic: one registration, four entities
 
         // ---- Security -------------------------------------------------------------------------------------

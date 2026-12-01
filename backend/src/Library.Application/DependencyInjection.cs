@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IShelfService, ShelfService>();
         services.AddScoped<IBookService, BookService>();
         services.AddScoped<ILoanService, LoanService>();
+        services.AddScoped<IHistoryService, HistoryService>();
 
         services.AddOptions<LoanPolicyOptions>()
             .BindConfiguration(LoanPolicyOptions.SectionName)
