@@ -1,5 +1,6 @@
 using FluentValidation;
 using Library.Application.Catalog;
+using Library.Application.Circulation;
 using Library.Application.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,6 +25,13 @@ public static class DependencyInjection
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IShelfService, ShelfService>();
         services.AddScoped<IBookService, BookService>();
+        services.AddScoped<ILoanService, LoanService>();
+
+        services.AddOptions<LoanPolicyOptions>()
+            .BindConfiguration(LoanPolicyOptions.SectionName)
+            .Validate(o => o.LoanPeriodDays is > 0 and <= 365, "LoanPolicy:LoanPeriodDays must be 1-365.")
+            .Validate(o => o.MaxActiveLoansPerUser is > 0 and <= 100, "LoanPolicy:MaxActiveLoansPerUser must be 1-100.")
+            .ValidateOnStart();
 
         return services;
     }
