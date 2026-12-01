@@ -48,8 +48,18 @@ public static class ServiceCollectionExtensions
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             if (configuration.GetValue<bool>("ReverseProxy:TrustForwardedHeaders"))
             {
-                options.KnownNetworks.Clear(); // accept the proxy's address, whatever IP Docker assigned it
+                // Trust the header only from private (Docker-network) addresses where the proxy lives, never from
+                // arbitrary clients. docker-compose additionally publishes the API port on 127.0.0.1 only, so
+                // nobody on the network can reach the API directly and forge X-Forwarded-For.
                 options.KnownProxies.Clear();
+                options.KnownNetworks.Clear();
+                var networks = configuration.GetSection("ReverseProxy:KnownNetworks").Get<string[]>()
+                    ?? ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
+                foreach (var network in networks)
+                {
+                    var parts = network.Split('/');
+                    options.KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.Parse(parts[0]), int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture)));
+                }
             }
         });
 

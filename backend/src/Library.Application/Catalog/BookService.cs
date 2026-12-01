@@ -88,12 +88,16 @@ public sealed class BookService(
         return await GetAsync(id, ct);
     }
 
-    public async Task DeleteAsync(long id, CancellationToken ct)
-    {
-        var book = await books.GetForUpdateAsync(id, ct) ?? throw new NotFoundException("Book", id);
-        book.MarkDeleted(clock.GetUtcNow()); // domain rule: refused while a copy is on loan (→ 409)
-        await unitOfWork.SaveChangesAsync(ct);
-    }
+    public async Task DeleteAsync(long id, CancellationToken ct) =>
+        await unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            // Lock the copies FIRST, then load them: the "no copy on loan" check sees committed state and a
+            // concurrent borrow waits (or is refused) instead of racing the delete.
+            await books.LockCopiesOfBookAsync(id, token);
+            var book = await books.GetForUpdateAsync(id, token) ?? throw new NotFoundException("Book", id);
+            book.MarkDeleted(clock.GetUtcNow()); // domain rule: refused while a copy is on loan (→ 409)
+            return book;
+        }, ct);
 
     public async Task<BookDetailsDto> AddCopyAsync(long bookId, NewCopyRequest request, CancellationToken ct)
     {
@@ -109,24 +113,32 @@ public sealed class BookService(
     public async Task<BookDetailsDto> UpdateCopyAsync(long copyId, UpdateCopyRequest request, CancellationToken ct)
     {
         await updateCopyValidator.ValidateAndThrowAsync(request, ct);
-        var copy = await books.GetCopyForUpdateAsync(copyId, ct) ?? throw new NotFoundException("Copy", copyId);
         await EnsureShelfExistsAsync(request.ShelfId, ct);
 
-        copy.MoveToShelf(request.ShelfId);
-        if (copy.Status != request.Status)
+        var copy = await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
-            copy.ChangeStatus(request.Status); // domain rule: a copy on loan can't be changed (→ 409)
-        }
+            // Row lock: same lock borrowing takes, so this sees the copy's CURRENT status (never a stale "Available").
+            var locked = await books.LockCopyForUpdateAsync(copyId, token) ?? throw new NotFoundException("Copy", copyId);
+            locked.MoveToShelf(request.ShelfId);
+            if (locked.Status != request.Status)
+            {
+                locked.ChangeStatus(request.Status); // domain rule: a copy on loan can't be changed (→ 409)
+            }
 
-        await unitOfWork.SaveChangesAsync(ct);
+            return locked;
+        }, ct);
+
         return await GetAsync(copy.BookId, ct);
     }
 
     public async Task DeleteCopyAsync(long copyId, CancellationToken ct)
     {
-        var copy = await books.GetCopyForUpdateAsync(copyId, ct) ?? throw new NotFoundException("Copy", copyId);
-        copy.MarkDeleted(clock.GetUtcNow());
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            var copy = await books.LockCopyForUpdateAsync(copyId, token) ?? throw new NotFoundException("Copy", copyId);
+            copy.MarkDeleted(clock.GetUtcNow()); // domain rule: refused while on loan (→ 409)
+            return copy;
+        }, ct);
     }
 
     private DateOnly Today() => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);

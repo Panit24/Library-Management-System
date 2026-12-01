@@ -15,9 +15,9 @@ flowchart TB
 | Suite | Project | Count | Tools | What it proves |
 |---|---|---|---|---|
 | Backend unit | `backend/tests/Library.UnitTests` | 96 | xUnit, Shouldly, NSubstitute, FakeTimeProvider | Domain state machines (copy, loan, book), ISBN rules, `AuthService` / `LoanService` / `HistoryService` rules with faked repositories, all validators, exception → HTTP mapping, BCrypt and JWT |
-| Backend integration / API | `backend/tests/Library.IntegrationTests` | 119 | xUnit, `WebApplicationFactory`, Testcontainers PostgreSQL | The real HTTP pipeline + real PostgreSQL. See the table below |
+| Backend integration / API | `backend/tests/Library.IntegrationTests` | 125 | xUnit, `WebApplicationFactory`, Testcontainers PostgreSQL | The real HTTP pipeline + real PostgreSQL. See the table below |
 | Frontend unit / component | `frontend/src/**/*.test.ts(x)` | 28 | Vitest, Testing Library, user-event, jsdom | URL ⇄ filter mapping, `ApiError`, filter panel boolean logic, route guards, login form, catalog → API parameters, role-based actions on book details |
-| End-to-end | `frontend/e2e` | Phase 11 | Playwright | User journeys in a real browser against the Docker stack |
+| End-to-end | `frontend/e2e` | 10 | Playwright | User journeys in a real browser against the Docker stack |
 
 ### Integration test coverage by requirement
 | Area | Test class |
@@ -34,6 +34,7 @@ flowchart TB
 | PostgreSQL persistence and **constraints** (partial unique indexes, composite FK, CHECKs, RESTRICT, citext, deferrable) | `Database/DatabaseConstraintTests` |
 | Migrations applied; reference roles | `Database/MigrationTests` |
 | `database/seed.sql` works, is idempotent, and its demo accounts can sign in | `Database/SeedScriptTests` |
+| Code-review regressions: copy edit vs borrow race, immediate token revocation, separator-only search, placeholder JWT key | `Review/CodeReviewRegressionTests` |
 
 ## 2. Coverage (Phase 10)
 | Scope | Lines | Branches | Methods / functions |

@@ -38,6 +38,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish ./
+# The app runs as a non-root user: give it a writable folder for Serilog's rolling JSON log files.
+RUN mkdir -p /app/logs && chown "$APP_UID" /app/logs
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_CLI_TELEMETRY_OPTOUT=1

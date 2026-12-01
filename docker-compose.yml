@@ -21,7 +21,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data          # data survives "docker compose down" (use -v to wipe)
     ports:
-      - "${DB_PORT:-5433}:5432"
+      - "127.0.0.1:${DB_PORT:-5433}:5432"           # host-only: not reachable from the network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -57,7 +57,9 @@ services:
       RateLimiting__AuthPermitLimit: ${AUTH_RATE_LIMIT:-30}
       Cors__AllowedOrigins__0: http://localhost:${WEB_PORT:-3000}
     ports:
-      - "${API_PORT:-8080}:8080"                 # direct access for Swagger UI
+      # Host-only (Swagger for developers). The public entry point is nginx on WEB_PORT; publishing the API on all
+      # interfaces would let clients bypass the proxy and forge X-Forwarded-For (rate-limit evasion).
+      - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -85,7 +87,7 @@ services:
       - pgadmin-data:/var/lib/pgadmin
       - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
     ports:
-      - "${PGADMIN_PORT:-5050}:80"
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
     depends_on:
       db:
         condition: service_healthy

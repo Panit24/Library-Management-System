@@ -31,10 +31,12 @@ internal sealed partial class BookRepository
         if (!string.IsNullOrWhiteSpace(c.Q))
         {
             var text = c.Q.ToContainsPattern();
-            var isbn = IsbnRules.Normalize(c.Q).ToContainsPattern();
+            var normalizedIsbn = IsbnRules.Normalize(c.Q);
+            // "-" or " " normalize to an empty ISBN, whose "%%" pattern would match EVERY book: skip that clause then.
+            var isbn = normalizedIsbn.Length > 0 ? normalizedIsbn.ToContainsPattern() : null;
             query = query.Where(b =>
                 EF.Functions.ILike(b.Title, text, Escape)
-                || EF.Functions.ILike(b.Isbn, isbn, Escape)
+                || (isbn != null && EF.Functions.ILike(b.Isbn, isbn, Escape))
                 || b.Authors.Any(a =>
                     EF.Functions.ILike(a.Author!.LastName, text, Escape)
                     || EF.Functions.ILike(a.Author.FirstName!, text, Escape)
@@ -58,8 +60,10 @@ internal sealed partial class BookRepository
 
         if (!string.IsNullOrWhiteSpace(c.Isbn))
         {
-            var isbn = IsbnRules.Normalize(c.Isbn).ToContainsPattern();
-            query = query.Where(b => EF.Functions.ILike(b.Isbn, isbn, Escape));
+            var normalized = IsbnRules.Normalize(c.Isbn);
+            query = normalized.Length == 0
+                ? query.Where(_ => false) // only separators: matches no ISBN (instead of all)
+                : query.Where(b => EF.Functions.ILike(b.Isbn, normalized.ToContainsPattern(), Escape));
         }
 
         // ---- Category boolean logic -----------------------------------------------------------------------

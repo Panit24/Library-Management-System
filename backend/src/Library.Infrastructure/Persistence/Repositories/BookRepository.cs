@@ -15,8 +15,14 @@ internal sealed partial class BookRepository(LibraryDbContext context) : IBookRe
             .AsSplitQuery() // 3 collections: avoid a cartesian-product JOIN
             .FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
 
-    public Task<BookCopy?> GetCopyForUpdateAsync(long copyId, CancellationToken cancellationToken) =>
-        context.BookCopies.FirstOrDefaultAsync(c => c.Id == copyId, cancellationToken);
+    public async Task<BookCopy?> LockCopyForUpdateAsync(long copyId, CancellationToken cancellationToken) =>
+        (await context.BookCopies.FromSqlInterpolated(
+            $"SELECT * FROM book_copies WHERE id = {copyId} AND deleted_at IS NULL FOR UPDATE")
+            .IgnoreQueryFilters().ToListAsync(cancellationToken)).FirstOrDefault();
+
+    public Task LockCopiesOfBookAsync(long bookId, CancellationToken cancellationToken) =>
+        context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM book_copies WHERE book_id = {bookId} AND deleted_at IS NULL ORDER BY id FOR UPDATE", cancellationToken);
 
     public void Add(Book book) => context.Books.Add(book);
 

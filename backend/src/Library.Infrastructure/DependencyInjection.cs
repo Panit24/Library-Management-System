@@ -49,6 +49,8 @@ public static class DependencyInjection
             .BindConfiguration(JwtOptions.SectionName)
             .Validate(o => System.Text.Encoding.UTF8.GetByteCount(o.SigningKey) >= 32,
                 "Jwt:SigningKey must be configured and at least 32 bytes long (use user-secrets or an environment variable).")
+            .Validate(o => !o.SigningKey.Contains("change-me", StringComparison.OrdinalIgnoreCase),
+                "Jwt:SigningKey still contains the placeholder from .env.example. Generate a real secret, e.g. `openssl rand -base64 48`.")
             .Validate(o => o.ExpiryMinutes is > 0 and <= 1440, "Jwt:ExpiryMinutes must be between 1 and 1440.")
             .ValidateOnStart();
         services.AddOptions<PasswordHashingOptions>()

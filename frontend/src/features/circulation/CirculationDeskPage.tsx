@@ -54,10 +54,12 @@ function AssignCard() {
 function ReturnsCard() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
+  const [overduePage, setOverduePage] = useState(1);
   // Overdue loans are listed first (most urgent), then the remaining active loans; the API computes "Overdue".
   const params: LoanSearchParams = { q: q || undefined, page, pageSize: 10, sort: 'due_asc' };
   const active = useQuery({ queryKey: queryKeys.loanHistory({ ...params, status: 'Active' }), queryFn: () => loansApi.history({ ...params, status: 'Active' }), placeholderData: keepPreviousData });
-  const overdue = useQuery({ queryKey: queryKeys.loanHistory({ ...params, status: 'Overdue', page: 1, pageSize: 50 }), queryFn: () => loansApi.history({ ...params, status: 'Overdue', page: 1, pageSize: 50 }) });
+  const overdueParams: LoanSearchParams = { ...params, status: 'Overdue', page: overduePage };
+  const overdue = useQuery({ queryKey: queryKeys.loanHistory(overdueParams), queryFn: () => loansApi.history(overdueParams), placeholderData: keepPreviousData });
   const giveBack = useLibraryMutation((loanId: number) => loansApi.return(loanId), { success: (l) => `Returned "${l.bookTitle}" from ${l.borrowerName}.` });
 
   const returnButton = (loan: { id: number }) => (
@@ -69,12 +71,17 @@ function ReturnsCard() {
       <CardContent>
         <Typography variant="h6" gutterBottom>Process returns</Typography>
         <DebouncedTextField fullWidth size="small" sx={{ mb: 2 }} placeholder="Find by book, barcode, borrower name or email" aria-label="Find loans"
-          value={q} onCommit={(v) => { setQ(v.trim()); setPage(1); }} />
+          value={q} onCommit={(v) => { setQ(v.trim()); setPage(1); setOverduePage(1); }} />
 
         {(overdue.data?.totalCount ?? 0) > 0 && (
           <Box sx={{ mb: 3 }}>
             <Typography variant="subtitle2" color="error" gutterBottom>Overdue ({overdue.data!.totalCount})</Typography>
             <LoanTable loans={overdue.data!.items} showBorrower hideReturned action={returnButton} />
+            {overdue.data!.totalPages > 1 && (
+              <Stack alignItems="center" sx={{ mt: 1 }}>
+                <Pagination size="small" count={overdue.data!.totalPages} page={overduePage} onChange={(_, p) => setOverduePage(p)} />
+              </Stack>
+            )}
           </Box>
         )}
 
