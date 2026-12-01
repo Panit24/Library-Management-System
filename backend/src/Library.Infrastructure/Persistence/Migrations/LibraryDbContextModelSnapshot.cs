@@ -165,10 +165,6 @@ namespace Library.Infrastructure.Persistence.Migrations
                     b.HasIndex("AuthorId")
                         .HasDatabaseName("ix_book_authors_author_id");
 
-                    b.HasIndex("BookId", "AuthorOrder")
-                        .IsUnique()
-                        .HasDatabaseName("ix_book_authors_book_id_author_order");
-
                     b.ToTable("book_authors", null, t =>
                         {
                             t.HasCheckConstraint("ck_book_authors_order_positive", "author_order >= 1");

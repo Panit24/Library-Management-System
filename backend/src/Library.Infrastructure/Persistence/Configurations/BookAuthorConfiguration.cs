@@ -11,8 +11,9 @@ internal sealed class BookAuthorConfiguration : IEntityTypeConfiguration<BookAut
         builder.ToTable("book_authors", t => t.HasCheckConstraint("ck_book_authors_order_positive", "author_order >= 1"));
         builder.HasKey(ba => new { ba.BookId, ba.AuthorId });
 
-        // Exactly one primary author (order 1), one secondary (order 2), ... per book.
-        builder.HasIndex(ba => new { ba.BookId, ba.AuthorOrder }).IsUnique();
+        // "One author per position per book" is enforced by the constraint ux_book_authors_book_order, created as
+        // DEFERRABLE INITIALLY DEFERRED in migration AuthorOrderDeferrableUnique (EF Core can't model deferrable
+        // constraints). Deferred = checked at COMMIT, so swapping two authors' order in one transaction works.
 
         builder.HasOne(ba => ba.Author)
             .WithMany()

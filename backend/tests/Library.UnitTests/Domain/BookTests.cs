@@ -63,4 +63,20 @@ public class BookTests
         copy.IsDeleted.ShouldBeTrue();
         Should.Throw<DomainException>(() => book.AddCopy("LIB-2", 1, new DateOnly(2024, 1, 1)));
     }
+
+    [Fact]
+    public void SetAuthors_reorders_existing_links_instead_of_recreating_them()
+    {
+        var book = NewBook();
+        book.SetAuthors([1, 2]);
+        var original = book.Authors.ToList();
+
+        book.SetAuthors([2, 1, 3]);
+
+        book.Authors.Single(a => a.AuthorId == 1).ShouldBeSameAs(original.Single(a => a.AuthorId == 1));
+        book.Authors.OrderBy(a => a.AuthorOrder).Select(a => a.AuthorId).ShouldBe([2L, 1L, 3L]);
+
+        book.SetAuthors([3]);
+        book.Authors.Select(a => (a.AuthorId, a.AuthorOrder)).ShouldBe([(3L, (short)1)]);
+    }
 }

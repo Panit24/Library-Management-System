@@ -1,4 +1,5 @@
 using FluentValidation;
+using Library.Application.Catalog;
 using Library.Application.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,11 @@ public static class DependencyInjection
         // Scoped = one instance per HTTP request, sharing that request's DbContext / unit of work.
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IAuthorService, AuthorService>();
+        services.AddScoped<IPublisherService, PublisherService>();
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IShelfService, ShelfService>();
+        services.AddScoped<IBookService, BookService>();
 
         return services;
     }

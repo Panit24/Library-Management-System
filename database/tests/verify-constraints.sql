@@ -84,7 +84,9 @@ SELECT pg_temp.expect_failure('email unique, case-insensitive',
      VALUES ('ALICE@Library.Local', 'x', 'A', 'J', 3, now(), now())$q$,
   '23505');
 
--- 11. A book cannot have two "primary" authors.
+-- 11. A book cannot have two "primary" authors. The constraint is DEFERRABLE (checked at commit),
+--     so force immediate checking to observe the violation inside this test transaction.
+SET CONSTRAINTS ux_book_authors_book_order IMMEDIATE;
 SELECT pg_temp.expect_failure('unique author order per book',
   $q$INSERT INTO book_authors (book_id, author_id, author_order)
      SELECT b.id, a.id, 1 FROM books b, authors a WHERE b.isbn = '9780441172719' AND a.last_name = 'Gibson'$q$,

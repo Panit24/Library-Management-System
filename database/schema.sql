@@ -425,3 +425,29 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "migration_id" = '20261130022520_AuthorOrderDeferrableUnique') THEN
+    DROP INDEX ix_book_authors_book_id_author_order;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "migration_id" = '20261130022520_AuthorOrderDeferrableUnique') THEN
+    ALTER TABLE book_authors ADD CONSTRAINT ux_book_authors_book_order UNIQUE (book_id, author_order) DEFERRABLE INITIALLY DEFERRED;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM __ef_migrations_history WHERE "migration_id" = '20261130022520_AuthorOrderDeferrableUnique') THEN
+    INSERT INTO __ef_migrations_history (migration_id, product_version)
+    VALUES ('20261130022520_AuthorOrderDeferrableUnique', '8.0.34');
+    END IF;
+END $EF$;
+COMMIT;
+

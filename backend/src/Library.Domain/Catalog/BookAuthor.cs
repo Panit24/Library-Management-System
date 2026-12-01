@@ -25,4 +25,14 @@ public sealed class BookAuthor
     public short AuthorOrder { get; private set; }
 
     public Author? Author { get; private set; }
+
+    internal void ChangeOrder(short authorOrder)
+    {
+        if (authorOrder < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(authorOrder), "Author order starts at 1.");
+        }
+
+        AuthorOrder = authorOrder;
+    }
 }

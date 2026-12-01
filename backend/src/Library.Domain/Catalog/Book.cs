@@ -70,18 +70,30 @@ public sealed class Book : Entity, IAuditable, ISoftDeletable
             throw new DomainException("The same author cannot be listed twice.");
         }
 
-        _authors.Clear();
+        // Reconcile instead of clear + re-add: existing links are kept (only their order changes), so the
+        // ORM never has to delete and re-insert a row with the same key in one unit of work.
+        _authors.RemoveAll(link => !authorIds.Contains(link.AuthorId));
         for (var i = 0; i < authorIds.Count; i++)
         {
-            _authors.Add(new BookAuthor(authorIds[i], (short)(i + 1)));
+            var order = (short)(i + 1);
+            var existing = _authors.Find(link => link.AuthorId == authorIds[i]);
+            if (existing is null)
+            {
+                _authors.Add(new BookAuthor(authorIds[i], order));
+            }
+            else
+            {
+                existing.ChangeOrder(order);
+            }
         }
     }
 
     public void SetCategories(IEnumerable<Category> categories)
     {
         ArgumentNullException.ThrowIfNull(categories);
-        _categories.Clear();
-        _categories.AddRange(categories.DistinctBy(c => c.Id));
+        var desired = categories.DistinctBy(c => c.Id).ToList();
+        _categories.RemoveAll(current => desired.TrueForAll(c => c.Id != current.Id));
+        _categories.AddRange(desired.Where(c => _categories.TrueForAll(current => current.Id != c.Id)));
     }
 
     public BookCopy AddCopy(string barcode, long shelfId, DateOnly acquiredOn)

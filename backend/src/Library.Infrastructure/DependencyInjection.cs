@@ -1,3 +1,4 @@
+using Library.Application.Catalog;
 using Library.Application.Common.Interfaces;
 using Library.Application.Identity;
 using Library.Infrastructure.Identity;
@@ -37,6 +38,8 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IBookRepository, BookRepository>();
+        services.AddScoped(typeof(ILookupRepository<>), typeof(LookupRepository<>)); // open generic: one registration, four entities
 
         // ---- Security -------------------------------------------------------------------------------------
         services.AddOptions<JwtOptions>()
