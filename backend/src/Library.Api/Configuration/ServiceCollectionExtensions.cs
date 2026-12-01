@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using Library.Api.Errors;
 using Library.Api.Middleware;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.OpenApi.Models;
 
 namespace Library.Api.Configuration;
@@ -38,6 +39,19 @@ public static class ServiceCollectionExtensions
             .AllowAnyHeader()
             .AllowAnyMethod()
             .WithExposedHeaders(CorrelationIdMiddleware.HeaderName)));
+
+        // Behind a reverse proxy (nginx in Docker) every request comes FROM the proxy. Trusting X-Forwarded-For
+        // restores the real client IP, otherwise the per-IP login rate limit would throttle all users together.
+        // Only enable where the API is reachable exclusively through the proxy network.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            if (configuration.GetValue<bool>("ReverseProxy:TrustForwardedHeaders"))
+            {
+                options.KnownNetworks.Clear(); // accept the proxy's address, whatever IP Docker assigned it
+                options.KnownProxies.Clear();
+            }
+        });
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>

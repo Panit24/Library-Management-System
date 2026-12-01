@@ -35,8 +35,22 @@ public sealed class PostgresDatabase : IAsyncLifetime
         }
         else
         {
-            _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
-            await _container.StartAsync();
+            try
+            {
+                _container = new PostgreSqlBuilder("postgres:17.7-alpine").Build(); // Build() already probes Docker
+                await _container.StartAsync();
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                throw new InvalidOperationException(
+                    "Could not start a PostgreSQL test container. Testcontainers needs a running, reasonably recent Docker " +
+                    "(Engine API 1.44+, i.e. Docker Desktop 4.27+ / Engine 25+). Alternatives: " +
+                    $"(1) set {ExternalServerVariable} to any PostgreSQL server, e.g. \"Host=localhost;Database=postgres;Username=postgres\"; " +
+                    "(2) run the suite fully in Docker: docker compose --profile test run --rm tests. " +
+                    $"Original error: {exception.GetBaseException().Message}",
+                    exception);
+            }
+
             ConnectionString = _container.GetConnectionString();
         }
 

@@ -1,0 +1,10 @@
+# syntax=docker/dockerfile:1
+# Playwright image with browsers matching @playwright/test 1.65.1 (versions MUST match).
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
+WORKDIR /e2e
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY playwright.config.ts tsconfig.json tsconfig.node.json ./
+COPY e2e ./e2e
+ENV CI=true
+ENTRYPOINT ["npx", "playwright", "test"]

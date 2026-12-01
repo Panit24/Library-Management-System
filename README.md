@@ -18,7 +18,7 @@ A learning project that builds an enterprise-style library system with **ASP.NET
 | 8 | Transaction history | ✅ | [docs/phase-08-history.md](docs/phase-08-history.md) |
 | 9 | React frontend | ✅ | [docs/phase-09-frontend.md](docs/phase-09-frontend.md) |
 | 10 | Unit & integration tests | ✅ | [docs/phase-10-testing.md](docs/phase-10-testing.md), [docs/testing.md](docs/testing.md) |
-| 11 | Docker & end-to-end testing | ⏳ | |
+| 11 | Docker & end-to-end testing | ✅ | [docs/phase-11-docker.md](docs/phase-11-docker.md) |
 | 12 | Final documentation & code review | ⏳ | |
 
 ## Repository layout (so far)

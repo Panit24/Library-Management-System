@@ -1,0 +1,17 @@
+# Keep the Docker build context small and free of host-specific artefacts.
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/coverage/
+**/TestResults/
+**/logs/
+**/playwright-report/
+**/test-results/
+.git/
+.vs/
+.idea/
+.vscode/
+.env
+*.md
+!docs/**

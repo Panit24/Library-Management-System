@@ -23,6 +23,7 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public LibraryApiFactory Factory { get; private set; } = null!;
 
+
     public async Task InitializeAsync()
     {
         await Database.InitializeAsync();
@@ -69,7 +70,11 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await Factory.DisposeAsync();
+        if (Factory is not null) // null when InitializeAsync failed: don't hide the real error behind a cleanup crash
+        {
+            await Factory.DisposeAsync();
+        }
+
         await Database.DisposeAsync();
     }
 }

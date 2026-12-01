@@ -27,7 +27,18 @@ try
 
     var app = builder.Build();
 
+    // "dotnet Library.Api.dll --migrate": run as the one-shot migrator (Docker), then exit.
+    if (args.Contains("--migrate", StringComparer.Ordinal))
+    {
+        await Library.Infrastructure.Persistence.DatabaseInitializer.RunAsync(
+            app.Services,
+            seed: app.Configuration.GetValue<bool>("Database:Seed"),
+            seedScriptPath: app.Configuration["Database:SeedScriptPath"] ?? Path.Combine(AppContext.BaseDirectory, "database", "seed.sql"));
+        return;
+    }
+
     // ---- HTTP pipeline (order matters: each middleware wraps everything after it) ------------------------
+    app.UseForwardedHeaders();                       // 0. behind nginx: real client IP/scheme (rate limiting, logs)
     app.UseMiddleware<CorrelationIdMiddleware>();   // 1. id first, so every later log line carries it
     app.UseSerilogRequestLogging();                  // 2. one structured log line per request (method, path, status, ms)
     app.UseExceptionHandler();                       // 3. exceptions -> ProblemDetails (GlobalExceptionHandler)

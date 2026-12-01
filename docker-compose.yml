@@ -1,0 +1,139 @@
+# Library Management System - full stack.
+#   cp .env.example .env
+#   docker compose up -d --build                 → http://localhost:3000 (app) · :8080/swagger · :5050 (pgAdmin)
+#   docker compose --profile test run --rm tests → backend unit + integration tests
+#   docker compose --profile e2e run --rm e2e    → Playwright end-to-end tests against the running stack
+name: library-management-system
+
+x-api-environment: &api-environment
+  ASPNETCORE_ENVIRONMENT: Production
+  ConnectionStrings__LibraryDb: Host=db;Port=5432;Database=${POSTGRES_DB:?set POSTGRES_DB in .env};Username=${POSTGRES_USER:?set POSTGRES_USER in .env};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env (at least 32 characters)}
+
+services:
+  db:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data          # data survives "docker compose down" (use -v to wipe)
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot deployment step: apply EF Core migrations (+ demo seed), then exit successfully.
+  migrator:
+    build: &api-build
+      context: .
+      dockerfile: backend/Dockerfile
+      target: runtime
+    image: library-management-api:local
+    command: ["--migrate"]
+    environment:
+      <<: *api-environment
+      Database__Seed: ${SEED_DEMO_DATA:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    healthcheck:
+      disable: true
+
+  api:
+    build: *api-build
+    image: library-management-api:local
+    restart: unless-stopped
+    environment:
+      <<: *api-environment
+      Swagger__Enabled: "true"
+      ReverseProxy__TrustForwardedHeaders: "true"
+      RateLimiting__AuthPermitLimit: ${AUTH_RATE_LIMIT:-30}
+      Cors__AllowedOrigins__0: http://localhost:${WEB_PORT:-3000}
+    ports:
+      - "${API_PORT:-8080}:8080"                 # direct access for Swagger UI
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./frontend
+    image: library-management-web:local
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  pgadmin:
+    image: dpage/pgadmin4:9.10
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?set PGADMIN_DEFAULT_EMAIL in .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?set PGADMIN_DEFAULT_PASSWORD in .env}
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ---- profile "test": backend test suite in containers (no .NET SDK needed on the host) ----------------
+  test-db:
+    profiles: ["test"]
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    tmpfs:
+      - /var/lib/postgresql/data                 # throw-away: lives in memory only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    image: library-management-tests:local
+    environment:
+      # Integration tests create (and drop) their own database on this server instead of using Testcontainers.
+      TEST_DB_CONNECTION: Host=test-db;Port=5432;Database=postgres;Username=postgres;Password=postgres
+    depends_on:
+      test-db:
+        condition: service_healthy
+
+  # ---- profile "e2e": Playwright browser tests against the running stack ------------------------------
+  e2e:
+    profiles: ["e2e"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.e2e
+    image: library-management-e2e:local
+    environment:
+      E2E_BASE_URL: http://web
+    volumes:
+      - ./frontend/playwright-report:/e2e/playwright-report
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  pgadmin-data:
