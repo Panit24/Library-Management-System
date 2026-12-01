@@ -10,7 +10,7 @@ An enterprise-style library application built as a learning project:
 It follows a **three-tier modular monolith** architecture and is covered by unit, integration, database, concurrency and end-to-end tests.
 
 > **Fastest way to try it:** install Docker Desktop, then
-> `cp .env.example .env`, put a real secret in `JWT_SIGNING_KEY` (e.g. the output of `openssl rand -base64 48`), and run `docker compose up -d --build`.
+> `cp -n .env.example .env` (only once: `-n` never overwrites an existing `.env`), put a real secret in `JWT_SIGNING_KEY` (e.g. the output of `openssl rand -base64 48`), and run `docker compose up -d --build`.
 > Open **http://localhost:3000** and sign in with a [demo account](#16-example-test-accounts).
 
 ---
@@ -165,7 +165,8 @@ The full ERD with columns, keys and every constraint is in **[docs/erd.md](docs/
    ```bash
    git clone https://github.com/Panit24/Library-Management-System.git
    cd Library-Management-System
-   cp .env.example .env                 # Windows PowerShell: Copy-Item .env.example .env
+   cp -n .env.example .env              # first time only; -n won't overwrite an existing .env
+                                        # PowerShell: if (!(Test-Path .env)) { Copy-Item .env.example .env }
    # edit .env: set your own passwords and a JWT_SIGNING_KEY (32+ characters, not the "change-me" placeholder;
    # the API refuses to start with it). Generate one: openssl rand -base64 48
    docker compose up -d --build
@@ -356,6 +357,7 @@ The independent code review and its outcomes are in [docs/phase-12-review.md](do
 | `api` unhealthy; its log says *"still contains the placeholder"* | Replace `JWT_SIGNING_KEY` in `.env` with a real secret (`openssl rand -base64 48`), then `docker compose up -d` |
 | Integration tests: *client version 1.44 is too new* | Your Docker engine is older than Testcontainers supports. Update Docker Desktop, set `TEST_DB_CONNECTION`, or use the Compose `test` profile |
 | Login returns 429 | The rate limit was hit; wait a minute (or raise `AUTH_RATE_LIMIT` locally) |
+| `migrator` exits with code 139 (or 1); its log says *password authentication failed for user "library"* | `.env` was replaced (e.g. `cp .env.example .env` run again) but the `pgdata` volume still has the old password: Postgres sets it only on first start. Restore the old `POSTGRES_PASSWORD`, or keep the new one and run `docker compose exec db psql -U library -d library -c "ALTER USER library WITH PASSWORD '<new>'"`, or wipe the demo data with `docker compose down -v` |
 | Need a completely fresh demo | `docker compose down -v && docker compose up -d --build` |
 | pgAdmin asks for the server password | It's `POSTGRES_PASSWORD` from `.env` |
 | Windows: odd line-ending errors | Clone with Git's default settings; `.gitattributes` enforces LF where it matters |
