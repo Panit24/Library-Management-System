@@ -1,6 +1,7 @@
 using Library.Api.Auth;
 using Library.Api.Configuration;
 using Library.Application.Catalog;
+using Library.Application.Common.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,6 +13,16 @@ namespace Library.Api.Controllers;
 [Produces("application/json")]
 public sealed class BooksController(IBookService bookService) : ControllerBase
 {
+    /// <summary>
+    /// Searches the catalog with server-side filtering, sorting and pagination.
+    /// Example: <c>?q=dune&amp;categoriesAll=2&amp;categoriesAll=3&amp;categoriesExclude=8&amp;statuses=Available&amp;statuses=OnLoan&amp;sort=author_last_asc&amp;page=1&amp;pageSize=20</c>
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType<PagedResult<BookSummaryDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<PagedResult<BookSummaryDto>> Search([FromQuery] BookSearchCriteria criteria, CancellationToken ct) =>
+        bookService.SearchAsync(criteria, ct);
+
     /// <summary>Full details of a title: authors, categories, availability and every copy with its shelf.</summary>
     [HttpGet("{id:long}")]
     [ProducesResponseType<BookDetailsDto>(StatusCodes.Status200OK)]

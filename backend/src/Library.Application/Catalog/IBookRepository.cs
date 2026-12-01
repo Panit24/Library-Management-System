@@ -13,4 +13,7 @@ public interface IBookRepository
 
     /// <summary>Read model for the details page (projection, no tracking).</summary>
     Task<BookDetailsDto?> GetDetailsAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>Server-side search, filtering, sorting and pagination (Phase 6).</summary>
+    Task<Common.Models.PagedResult<BookSummaryDto>> SearchAsync(BookSearchCriteria criteria, CancellationToken cancellationToken);
 }

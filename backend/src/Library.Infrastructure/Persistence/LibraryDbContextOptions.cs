@@ -16,7 +16,11 @@ public static class LibraryDbContextOptions
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
         return builder
-            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseNpgsql(connectionString, npgsql => npgsql
+                .MigrationsHistoryTable("__ef_migrations_history")
+                // Projections with a few small collections per row (authors, categories) are cheapest as ONE query.
+                // Aggregate loads that include 3 collections opt into AsSplitQuery() explicitly (BookRepository).
+                .UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery))
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(new AuditableEntityInterceptor(timeProvider))
             .ConfigureWarnings(warnings => warnings.Ignore(

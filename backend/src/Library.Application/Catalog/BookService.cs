@@ -1,6 +1,7 @@
 using FluentValidation;
 using Library.Application.Common.Exceptions;
 using Library.Application.Common.Interfaces;
+using Library.Application.Common.Models;
 using Library.Application.Common.Validation;
 using Library.Domain.Catalog;
 
@@ -8,6 +9,8 @@ namespace Library.Application.Catalog;
 
 public interface IBookService
 {
+    Task<PagedResult<BookSummaryDto>> SearchAsync(BookSearchCriteria criteria, CancellationToken ct);
+
     Task<BookDetailsDto> GetAsync(long id, CancellationToken ct);
 
     Task<BookDetailsDto> CreateAsync(CreateBookRequest request, CancellationToken ct);
@@ -32,11 +35,18 @@ public sealed class BookService(
     ILookupRepository<Shelf> shelves,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
+    IValidator<BookSearchCriteria> searchValidator,
     IValidator<CreateBookRequest> createValidator,
     IValidator<UpdateBookRequest> updateValidator,
     IValidator<NewCopyRequest> newCopyValidator,
     IValidator<UpdateCopyRequest> updateCopyValidator) : IBookService
 {
+    public async Task<PagedResult<BookSummaryDto>> SearchAsync(BookSearchCriteria criteria, CancellationToken ct)
+    {
+        await searchValidator.ValidateAndThrowAsync(criteria, ct);
+        return await books.SearchAsync(criteria, ct);
+    }
+
     public async Task<BookDetailsDto> GetAsync(long id, CancellationToken ct) =>
         await books.GetDetailsAsync(id, ct) ?? throw new NotFoundException("Book", id);
 
