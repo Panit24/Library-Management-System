@@ -16,7 +16,7 @@ A learning project that builds an enterprise-style library system with **ASP.NET
 | 6 | Search, filtering, pagination, sorting | ✅ | [docs/phase-06-search.md](docs/phase-06-search.md) |
 | 7 | Borrowing & returning | ✅ | [docs/phase-07-borrowing.md](docs/phase-07-borrowing.md) |
 | 8 | Transaction history | ✅ | [docs/phase-08-history.md](docs/phase-08-history.md) |
-| 9 | React frontend | ⏳ | |
+| 9 | React frontend | ✅ | [docs/phase-09-frontend.md](docs/phase-09-frontend.md) |
 | 10 | Unit & integration tests | ⏳ | |
 | 11 | Docker & end-to-end testing | ⏳ | |
 | 12 | Final documentation & code review | ⏳ | |
@@ -31,6 +31,7 @@ database/
   schema.sql                    PostgreSQL creation script (generated from migrations)
   seed.sql                      Idempotent demo data
   tests/verify-constraints.sql  Database integrity self-tests
+frontend/                       React 19 + TypeScript SPA (Vite, MUI, TanStack Query, React Router)
 docs/                           Requirements, architecture, ERD, per-phase learning logs
 ```
 
