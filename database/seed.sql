@@ -137,7 +137,9 @@ FROM (VALUES
 ) AS v(isbn, first_name, last_name, author_order)
 JOIN books b   ON b.isbn = v.isbn AND b.deleted_at IS NULL
 JOIN authors a ON a.last_name = v.last_name AND a.first_name IS NOT DISTINCT FROM v.first_name
-ON CONFLICT DO NOTHING;
+-- Explicit conflict target (the primary key): PostgreSQL cannot use the DEFERRABLE constraint
+-- ux_book_authors_book_order as an ON CONFLICT arbiter, so a bare "ON CONFLICT DO NOTHING" fails here.
+ON CONFLICT (book_id, author_id) DO NOTHING;
 
 -- ---------------------------------------------------------------- book_categories (many-to-many)
 -- Designed so the advanced filters have interesting cases, e.g.
@@ -172,7 +174,7 @@ FROM (VALUES
 ) AS v(isbn, slug)
 JOIN books b      ON b.isbn = v.isbn AND b.deleted_at IS NULL
 JOIN categories c ON c.slug = v.slug
-ON CONFLICT DO NOTHING;
+ON CONFLICT (book_id, category_id) DO NOTHING;
 
 -- ---------------------------------------------------------------- book_copies (physical items)
 -- Statuses are consistent with the loans below: every 'OnLoan' copy has exactly one active loan.

@@ -7,7 +7,7 @@ namespace Library.UnitTests.Application;
 /// <summary>Resolves the REAL validators (registered by AddApplication) so unit tests exercise actual rules.</summary>
 internal sealed class ServiceValidators
 {
-    private readonly ServiceProvider _provider = new ServiceCollection().AddApplication().BuildServiceProvider();
+    private readonly ServiceProvider _provider = new ServiceCollection().AddSingleton(TimeProvider.System).AddApplication().BuildServiceProvider();
 
     public IValidator<T> Get<T>() => _provider.GetRequiredService<IValidator<T>>();
 
