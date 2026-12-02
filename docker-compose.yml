@@ -1,6 +1,6 @@
 # Library Management System - full stack.
-#   cp .env.example .env
-#   docker compose up -d --build                 → http://localhost:3000 (app) · :8080/swagger · :5050 (pgAdmin)
+#   cp -n .env.example .env                      (first time only; -n never overwrites an existing .env)
+#   docker compose up -d --build                 → http://localhost:3000 (app) · :API_PORT/swagger (default 8080) · :5050 (pgAdmin)
 #   docker compose --profile test run --rm tests → backend unit + integration tests
 #   docker compose --profile e2e run --rm e2e    → Playwright end-to-end tests against the running stack
 name: library-management-system
