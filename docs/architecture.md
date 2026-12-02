@@ -2,6 +2,10 @@
 
 ## 1. High-level view
 
+![Solution architecture](architecture-diagram.png)
+
+The PNG is rendered from [architecture-diagram.html](architecture-diagram.html) with headless Chromium (Playwright): open the HTML in a browser to edit or re-export it.
+
 ```mermaid
 flowchart LR
   subgraph Client["Browser"]

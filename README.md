@@ -159,6 +159,10 @@ It's **idempotent** (safe to run repeatedly), because rows are matched by natura
 The demo data is designed to exercise the filters. For example, *Science Fiction AND Fantasy* → **Dragonflight**, and *Fantasy NOT Children* excludes *The Hobbit*.
 
 ## 2. Solution architecture overview
+![Solution architecture: components, layers, data flow and key decisions](docs/architecture-diagram.png)
+
+*High-resolution diagram: [docs/architecture-diagram.png](docs/architecture-diagram.png) (source: [docs/architecture-diagram.html](docs/architecture-diagram.html)).*
+
 ```mermaid
 flowchart LR
   SPA["React SPA<br/>(Presentation)"] -->|"/api · JWT"| NGINX[nginx]
