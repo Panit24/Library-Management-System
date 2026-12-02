@@ -296,6 +296,21 @@ The demo data is designed to exercise the filters. For example, *Science Fiction
 
 Errors always use RFC 7807 **ProblemDetails**, including a `correlationId` that matches the server logs.
 
+### Logs (Serilog)
+Every log event goes to the **console** (readable text) and to a daily **JSON file** (`library-api-YYYYMMDD.json`, one event per line, kept 14 days).
+
+| Running with | Console | JSON files |
+|---|---|---|
+| Docker | `docker compose logs -f api` (or Docker Desktop → Containers → api → Logs) | Inside the container at `/app/logs/`. Copy to your machine with `docker compose cp api:/app/logs ./api-logs` (git-ignored). Removed by `docker compose down` |
+| `dotnet run` | the terminal | `backend/src/Library.Api/logs/` |
+
+```bash
+docker compose logs api --since 30m | grep -v /health              # hide the 10-second health checks
+docker compose logs api | grep <correlationId>                      # every line of one request
+jq 'select(.["@l"]=="Error")' api-logs/library-api-*.json           # real failures only
+```
+**Levels:** expected outcomes (400/404/409) are logged once at *Information* by `GlobalExceptionHandler`. **Error** means a real 500 and includes the stack trace. The framework's duplicate error logs for handled exceptions are switched off in `appsettings.json`.
+
 ## 15. Testing
 | Suite | Command | Count |
 |---|---|---|

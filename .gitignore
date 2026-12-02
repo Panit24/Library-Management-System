@@ -32,3 +32,6 @@ logs/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Log files copied out of the api container (docker compose cp api:/app/logs ./api-logs)
+api-logs/
