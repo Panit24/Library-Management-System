@@ -219,7 +219,7 @@ cd ../frontend && npm install && npm run dev
 | URL | Service |
 |---|---|
 | http://localhost:3000 | Web app (nginx serves the SPA and proxies `/api`) |
-| http://localhost:8080/swagger | API + Swagger UI (`API_PORT`; bound to 127.0.0.1 only) |
+| http://localhost:8081/swagger/index.html | API + Swagger UI (`API_PORT`; bound to 127.0.0.1 only). How to try the APIs: see [section 14](#14-api-documentation) |
 | http://localhost:5050 | pgAdmin 4 (127.0.0.1 only). Log in with `PGADMIN_DEFAULT_EMAIL` / `PASSWORD`; the server "Library (Docker)" is pre-registered (database password = `POSTGRES_PASSWORD`) |
 | `localhost:5433` | PostgreSQL for your own SQL client (`DB_PORT`; 127.0.0.1 only) |
 
@@ -280,7 +280,18 @@ It's **idempotent** (safe to run repeatedly), because rows are matched by natura
 The demo data is designed to exercise the filters. For example, *Science Fiction AND Fantasy* → **Dragonflight**, and *Fantasy NOT Children* excludes *The Hobbit*.
 
 ## 14. API documentation
-- **Swagger UI:** http://localhost:8080/swagger (Docker) or http://localhost:5080/swagger (`dotnet run`). Click **Authorize** and paste the `accessToken` from `POST /api/v1/auth/login`.
+- **Swagger UI:** http://localhost:8081/swagger/index.html (Docker; the port is `API_PORT` in `.env`) or http://localhost:5080/swagger (`dotnet run`).
+
+  To try the APIs, follow these steps:
+  1. Expand **Auth → `POST /api/v1/auth/login` → Try it out**.
+  2. Replace the example body with:
+     ```json
+     { "email": "admin@library.local", "password": "Admin123!" }
+     ```
+     Then click **Execute**.
+  3. Copy the `accessToken` value from the response, without the quotes.
+  4. Click the green **Authorize** 🔒 button at the top right, paste the token, then click **Authorize → Close**.
+  5. Now **Try it out** works on any endpoint, for example `GET /api/v1/books` or `GET /api/v1/loans`.
 - **Reference:** [docs/api.md](docs/api.md) covers every endpoint, the role required, search and history parameters, error format and status codes, and curl examples.
 
 Errors always use RFC 7807 **ProblemDetails**, including a `correlationId` that matches the server logs.
