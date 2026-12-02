@@ -11,155 +11,34 @@ It follows a **three-tier modular monolith** architecture and is covered by unit
 
 > **Fastest way to try it:** install Docker Desktop, then
 > `cp -n .env.example .env` (only once: `-n` never overwrites an existing `.env`), put a real secret in `JWT_SIGNING_KEY` (e.g. the output of `openssl rand -base64 48`), and run `docker compose up -d --build`.
-> Open **http://localhost:3000** and sign in with a [demo account](#16-example-test-accounts).
+> Open **http://localhost:3000** and sign in with a [demo account](#12-example-test-accounts).
 
 ---
 
 ## Contents
-1. [Project overview](#1-project-overview)
-2. [Functional features](#2-functional-features)
-3. [Technology stack & rationale](#3-technology-stack--rationale)
-4. [System architecture](#4-system-architecture-overview)
-5. [Folder structure](#5-project-folder-structure)
-6. [Database design](#6-database-design-overview)
-7. [ERD](#7-entity-relationship-diagram)
-8. [Installation (macOS / Windows)](#8-installation)
-9. [Local development](#9-local-development)
-10. [Docker setup](#10-docker-setup)
-11. [Environment configuration](#11-environment-configuration)
-12. [Database migrations](#12-database-migrations)
-13. [Seed data](#13-seed-data)
-14. [API documentation](#14-api-documentation)
-15. [Testing](#15-testing)
-16. [Example test accounts](#16-example-test-accounts)
-17. [Assumptions & design decisions](#17-assumptions--design-decisions)
-- [Troubleshooting](#troubleshooting) · [How it was built (phase logs)](#how-it-was-built)
+1. [Setup and installation instructions](#1-setup-and-installation-instructions)
+   - [1.1 Installation (macOS / Windows)](#11-installation) · [1.2 Local development](#12-local-development) · [1.3 Docker setup](#13-docker-setup)
+   - [1.4 Environment configuration](#14-environment-configuration) · [1.5 Database migrations](#15-database-migrations) · [1.6 Seed data](#16-seed-data)
+2. [Solution architecture overview](#2-solution-architecture-overview) · [2.1 Folder structure](#21-project-folder-structure)
+3. [Technology stack and rationale](#3-technology-stack-and-rationale)
+4. [Assumptions and design decisions](#4-assumptions-and-design-decisions)
+5. [Project overview](#5-project-overview)
+6. [Functional features](#6-functional-features)
+7. [Database design](#7-database-design-overview)
+8. [ERD](#8-entity-relationship-diagram)
+9. [API documentation](#9-api-documentation)
+10. [Logs (Serilog)](#10-logs-serilog)
+11. [Testing](#11-testing)
+12. [Example test accounts](#12-example-test-accounts)
+13. [Troubleshooting](#13-troubleshooting)
+14. [How it was built (phase logs)](#14-how-it-was-built)
 
 ---
 
-## 1. Project overview
-A library has **book titles**, each with one or more **physical copies** stored on **shelves**.
-- **Members** search the catalog, borrow available copies, return them, and see their history.
-- **Librarians and administrators** manage the inventory, lend copies at the desk, process returns and review the complete transaction history.
-- **Administrators** also manage user accounts.
+## 1. Setup and installation instructions
 
-The system guarantees that **a physical copy can never be lent to two people at once**, even when many requests arrive at the same moment.
-
-## 2. Functional features
-| Area | Features |
-|---|---|
-| **Authentication & authorization** | Registration and login, JWT access tokens, BCrypt password hashing, roles **Admin / Librarian / Member**, policy-based authorization on every endpoint, login rate limiting |
-| **Inventory** | Books with ISBN (validated, normalized), title, ordered authors, publisher, publication year, multiple categories, description. Physical copies with barcode, shelf/location and status (Available, OnLoan, Maintenance, Lost). Create, update and (soft) delete. Authors, publishers, categories and shelves management |
-| **Search & filtering** | Server-side search by title, author and ISBN. **Multi-select boolean category filters: ANY (OR), ALL (AND), EXCLUDE (NOT).** Multiple availability statuses (OR). Sorting A–Z / Z–A by title, author last name or author full name. Pagination |
-| **Borrowing & returning** | Members borrow any available copy of a title; librarians lend a specific copy by barcode. Unavailable copies are refused. Records the borrow date, due date (14 days) and current borrower. Max 5 active loans; no duplicate active loan of the same title. Returns update availability and record the return date and who received it |
-| **Transaction history** | Complete history (user, book, copy, borrow, due and return dates, status Active/Overdue/Returned) with filters, sorting and paging. Personal history for members |
-| **Dashboard** | Members: current, overdue and due-soon loans. Staff: inventory and circulation statistics, most overdue loans, recent transactions |
-| **UI** | Responsive layout (desktop drawer, mobile menu), role-based navigation, form validation, loading/error/empty states, toasts, URL-bookmarkable searches |
-
-## 3. Technology stack & rationale
-| Layer | Technology | Why |
-|---|---|---|
-| API | **.NET 8, ASP.NET Core Web API, C# 12** | Mandated; mature, fast, first-class DI, middleware and OpenAPI |
-| ORM | **EF Core 8 + Npgsql** | LINQ → parameterized SQL, migrations, projections; raw SQL where needed (row locks) |
-| Database | **PostgreSQL 17** + **pgAdmin 4** | Mandated; partial unique indexes, deferrable constraints, `citext`, `pg_trgm` and ICU collations are all used |
-| Auth | **JWT Bearer** (HS256), **BCrypt.Net-Next** | Mandated; stateless tokens, slow salted password hashing |
-| Validation | **FluentValidation** | Testable rules outside controllers |
-| Logging | **Serilog** | Structured logs, request logging, correlation IDs |
-| API docs | **Swashbuckle (Swagger UI)** | Interactive docs with a JWT "Authorize" button |
-| Frontend | **React 19 + TypeScript**, **Vite 7** | Mandated; type safety; fast tooling |
-| UI kit | **MUI 7** | Accessible, responsive components (tables, autocomplete, dialogs, drawer) |
-| State | **TanStack Query** (server state), React Context (session), **URL** (filters), **React Hook Form + Zod** (forms) | The right tool for each kind of state, without a global store |
-| HTTP | **Axios** | Interceptors for the token, 401 handling and error normalization |
-| Tests | **xUnit**, Shouldly, NSubstitute, **Testcontainers**, WebApplicationFactory · **Vitest** + Testing Library · **Playwright** | Unit → integration → E2E pyramid against a real database and browser |
-| Delivery | **Docker** + **Docker Compose**, nginx | One command on macOS/Windows; production-like topology |
-
-The trade-offs behind each choice are written up in [docs/architecture.md](docs/architecture.md) and the phase logs.
-
-## 4. System architecture overview
-```mermaid
-flowchart LR
-  SPA["React SPA<br/>(Presentation)"] -->|"/api · JWT"| NGINX[nginx]
-  NGINX --> API
-  subgraph API["ASP.NET Core 8 API: modular monolith (Identity · Catalog · Circulation)"]
-    direction TB
-    P["Presentation<br/>controllers · auth · ProblemDetails · logging"] --> B["Business<br/>application services · validators · domain"] --> D["Data access<br/>EF Core · repositories · locks"]
-  end
-  D --> DB[("PostgreSQL")]
-  MIG["migrator"] --> DB
-  PGA["pgAdmin"] --> DB
-```
-- **Three tiers:**
-  - Presentation: `frontend/` and `Library.Api`.
-  - Business: `Library.Application` and `Library.Domain`.
-  - Data access: `Library.Infrastructure`.
-- **Dependency rule:** dependencies point inwards. The domain depends on nothing, and Infrastructure implements interfaces owned by Application (dependency inversion).
-- **Composition root:** dependency injection is wired once, in `Program.cs`.
-
-The full diagram, the request flow for borrowing a book and the key decisions are in **[docs/architecture.md](docs/architecture.md)**.
-
-## 5. Project folder structure
-```
-├─ backend/
-│  ├─ LibraryManagement.sln · global.json (.NET 8 pin) · Directory.*.props (shared settings, central package versions)
-│  ├─ coverage.runsettings · .config/dotnet-tools.json (dotnet-ef, reportgenerator)
-│  ├─ src/
-│  │  ├─ Library.Domain/          entities & invariants · Identity / Catalog / Circulation
-│  │  ├─ Library.Application/     services · DTOs · validators · repository interfaces
-│  │  ├─ Library.Infrastructure/  DbContext · configurations · Migrations/ · repositories · BCrypt · JWT · migrator
-│  │  └─ Library.Api/             controllers · auth policies · error handling · Program.cs
-│  ├─ tests/
-│  │  ├─ Library.UnitTests/         96 tests
-│  │  └─ Library.IntegrationTests/  125 tests (real PostgreSQL)
-│  └─ Dockerfile
-├─ frontend/
-│  ├─ src/  api/ · auth/ · app/ · components/ · features/{auth,dashboard,catalog,loans,inventory,circulation,users}
-│  ├─ e2e/  Playwright journeys · playwright.config.ts
-│  └─ Dockerfile · Dockerfile.e2e · nginx.conf
-├─ database/  schema.sql (generated) · seed.sql · tests/verify-constraints.sql
-├─ docker/pgadmin/servers.json
-├─ docs/      architecture · api · erd · testing · requirements · phase logs 01–12
-├─ docker-compose.yml · .env.example
-└─ README.md
-```
-
-## 6. Database design overview
-| Table | Purpose |
-|---|---|
-| `roles`, `users` | Accounts and roles (Admin, Librarian, Member); `citext` email, unique case-insensitively |
-| `books` | **Titles**: ISBN (normalized, unique among active titles), title, publisher, year, soft delete |
-| `book_authors` | Many-to-many with `author_order` (1 = primary author, used for sorting) |
-| `book_categories` | Many-to-many (enables AND / OR / NOT filters) |
-| `book_copies` | **Physical copies**: barcode, shelf, status, soft delete |
-| `authors`, `publishers`, `categories`, `shelves` | Reference data |
-| `loans` | One row per borrow/return transaction: who borrowed, who issued, who received the return, dates, status |
-
-Integrity is enforced **in the database**, not only in code:
-- **Partial unique indexes:** one *open* loan per copy, and per user per title.
-- **Composite foreign key:** a loan's book always matches its copy's book.
-- **CHECK constraints:** statuses, dates, ISBN format.
-- **`RESTRICT` foreign keys + soft delete:** history can never be lost.
-- **Trigram (GIN) indexes:** fast "contains" search.
-
-Details: [docs/erd.md](docs/erd.md) · creation script: [database/schema.sql](database/schema.sql).
-
-## 7. Entity relationship diagram
-```mermaid
-erDiagram
-  roles ||--o{ users : has
-  users ||--o{ loans : borrows
-  publishers ||--o{ books : publishes
-  books ||--|{ book_authors : ""
-  authors ||--o{ book_authors : ""
-  books ||--o{ book_categories : ""
-  categories ||--o{ book_categories : ""
-  books ||--o{ book_copies : "has copies"
-  shelves ||--o{ book_copies : stores
-  book_copies ||--o{ loans : "lent in"
-```
-The full ERD with columns, keys and every constraint is in **[docs/erd.md](docs/erd.md)**.
-
-## 8. Installation
-### Option A: Docker only (recommended; macOS or Windows)
+### 1.1 Installation
+#### Option A: Docker only (recommended; macOS or Windows)
 1. Install **Docker Desktop** (current version; on Windows, use the WSL 2 backend) and **Git**.
 2. Clone the repository and start the stack:
    ```bash
@@ -173,7 +52,7 @@ The full ERD with columns, keys and every constraint is in **[docs/erd.md](docs/
    ```
 3. Open **http://localhost:3000**.
 
-### Option B: native development tools on macOS
+#### Option B: native development tools on macOS
 | Tool | Version | Install |
 |---|---|---|
 | .NET SDK | **8.0.4xx** (pinned by `backend/global.json`) | `brew install --cask dotnet-sdk@8`, or the installer from dot.net |
@@ -183,7 +62,7 @@ The full ERD with columns, keys and every constraint is in **[docs/erd.md](docs/
 
 On **Windows** the same tools are available through their installers or `winget` (`Microsoft.DotNet.SDK.8`, `OpenJS.NodeJS.LTS`, `Docker.DockerDesktop`, `PostgreSQL.PostgreSQL`).
 
-## 9. Local development
+### 1.2 Local development
 ```bash
 # 1) Database (once): create it, apply migrations, load demo data
 createdb -h localhost -U postgres library-management-system
@@ -205,7 +84,7 @@ cd ../frontend && npm install && npm run dev
 - **JWT key:** in Development, a random key is generated at startup if none is configured, so tokens become invalid when the API restarts. To keep a fixed one: `dotnet user-secrets set "Jwt:SigningKey" "<32+ chars>"`.
 - **Using the Docker database instead:** `docker compose up -d db`, then use `Host=localhost;Port=5433;Database=library;Username=library;Password=<from .env>`.
 
-## 10. Docker setup
+### 1.3 Docker setup
 | Command | What it does |
 |---|---|
 | `docker compose up -d --build` | Builds and starts **db → migrator → api → web** and **pgadmin**, in health-checked order |
@@ -219,7 +98,7 @@ cd ../frontend && npm install && npm run dev
 | URL | Service |
 |---|---|
 | http://localhost:3000 | Web app (nginx serves the SPA and proxies `/api`) |
-| http://localhost:8081/swagger/index.html | API + Swagger UI (`API_PORT`; bound to 127.0.0.1 only). How to try the APIs: see [section 14](#14-api-documentation) |
+| http://localhost:8081/swagger/index.html | API + Swagger UI (`API_PORT`; bound to 127.0.0.1 only). How to try the APIs: see [section 9](#9-api-documentation) |
 | http://localhost:5050 | pgAdmin 4 (127.0.0.1 only). Log in with `PGADMIN_DEFAULT_EMAIL` / `PASSWORD`; the server "Library (Docker)" is pre-registered (database password = `POSTGRES_PASSWORD`) |
 | `localhost:5433` | PostgreSQL for your own SQL client (`DB_PORT`; 127.0.0.1 only) |
 
@@ -227,7 +106,7 @@ Only the web app is reachable from other machines on your network. The API, data
 
 How it works, and why each choice was made: [docs/phase-11-docker.md](docs/phase-11-docker.md).
 
-## 11. Environment configuration
+### 1.4 Environment configuration
 Docker settings live in `.env`. **It is git-ignored; never commit it.** Start from `.env.example`:
 
 | Variable | Default | Purpose |
@@ -253,7 +132,7 @@ API settings (`appsettings.json`) can be overridden with environment variables, 
 
 All important settings are validated at start-up: the app refuses to start with a clear message if, for example, the connection string is missing or the JWT key is too short.
 
-## 12. Database migrations
+### 1.5 Database migrations
 EF Core migrations in `backend/src/Library.Infrastructure/Persistence/Migrations` are the **single source of truth** for the schema.
 ```bash
 cd backend && dotnet tool restore
@@ -267,7 +146,7 @@ dotnet ef migrations script --idempotent --project $P --startup-project $P -o ..
 - **In Docker**, the `migrator` service applies pending migrations automatically before the API starts.
 - **Without EF tooling** (e.g. in pgAdmin's Query Tool), run [`database/schema.sql`](database/schema.sql). It is idempotent.
 
-## 13. Seed data
+### 1.6 Seed data
 [`database/seed.sql`](database/seed.sql) loads demo data:
 - 4 users, 23 books, 26 authors, 8 categories, 6 shelves, 29 copies;
 - 5 loans: active, overdue and returned.
@@ -279,70 +158,73 @@ It's **idempotent** (safe to run repeatedly), because rows are matched by natura
 
 The demo data is designed to exercise the filters. For example, *Science Fiction AND Fantasy* → **Dragonflight**, and *Fantasy NOT Children* excludes *The Hobbit*.
 
-## 14. API documentation
-- **Swagger UI:** http://localhost:8081/swagger/index.html (Docker; the port is `API_PORT` in `.env`) or http://localhost:5080/swagger (`dotnet run`).
-
-  To try the APIs, follow these steps:
-  1. Expand **Auth → `POST /api/v1/auth/login` → Try it out**.
-  2. Replace the example body with:
-     ```json
-     { "email": "admin@library.local", "password": "Admin123!" }
-     ```
-     Then click **Execute**.
-  3. Copy the `accessToken` value from the response, without the quotes.
-  4. Click the green **Authorize** 🔒 button at the top right, paste the token, then click **Authorize → Close**.
-  5. Now **Try it out** works on any endpoint, for example `GET /api/v1/books` or `GET /api/v1/loans`.
-- **Reference:** [docs/api.md](docs/api.md) covers every endpoint, the role required, search and history parameters, error format and status codes, and curl examples.
-
-Errors always use RFC 7807 **ProblemDetails**, including a `correlationId` that matches the server logs.
-
-### Logs (Serilog)
-Every log event goes to the **console** (readable text) and to a daily **JSON file** (`library-api-YYYYMMDD.json`, one event per line, kept 14 days).
-
-| Running with | Console | JSON files |
-|---|---|---|
-| Docker | `docker compose logs -f api` (or Docker Desktop → Containers → api → Logs) | Inside the container at `/app/logs/`. Copy to your machine with `docker compose cp api:/app/logs ./api-logs` (git-ignored). Removed by `docker compose down` |
-| `dotnet run` | the terminal | `backend/src/Library.Api/logs/` |
-
-```bash
-docker compose logs api --since 30m | grep -v /health              # hide the 10-second health checks
-docker compose logs api | grep <correlationId>                      # every line of one request
-jq 'select(.["@l"]=="Error")' api-logs/library-api-*.json           # real failures only
+## 2. Solution architecture overview
+```mermaid
+flowchart LR
+  SPA["React SPA<br/>(Presentation)"] -->|"/api · JWT"| NGINX[nginx]
+  NGINX --> API
+  subgraph API["ASP.NET Core 8 API: modular monolith (Identity · Catalog · Circulation)"]
+    direction TB
+    P["Presentation<br/>controllers · auth · ProblemDetails · logging"] --> B["Business<br/>application services · validators · domain"] --> D["Data access<br/>EF Core · repositories · locks"]
+  end
+  D --> DB[("PostgreSQL")]
+  MIG["migrator"] --> DB
+  PGA["pgAdmin"] --> DB
 ```
-**Time zone:** the console shows times in the `TZ` set in `.env` (e.g. `Asia/Bangkok`). The JSON files always use **UTC** (`@t` ends in `Z`), the standard for machine-readable logs. To read them in Thailand time (UTC+7):
-```bash
-jq -r '[(.["@t"][0:19]+"Z" | fromdateiso8601 + 25200 | strftime("%Y-%m-%d %H:%M:%S")), (.["@l"] // "INF"), (.StatusCode // ""), (.RequestPath // .["@mt"][0:60])] | @tsv' api-logs/library-api-*.json
+- **Three tiers:**
+  - Presentation: `frontend/` and `Library.Api`.
+  - Business: `Library.Application` and `Library.Domain`.
+  - Data access: `Library.Infrastructure`.
+- **Dependency rule:** dependencies point inwards. The domain depends on nothing, and Infrastructure implements interfaces owned by Application (dependency inversion).
+- **Composition root:** dependency injection is wired once, in `Program.cs`.
+
+The full diagram, the request flow for borrowing a book and the key decisions are in **[docs/architecture.md](docs/architecture.md)**.
+
+### 2.1 Project folder structure
+```
+├─ backend/
+│  ├─ LibraryManagement.sln · global.json (.NET 8 pin) · Directory.*.props (shared settings, central package versions)
+│  ├─ coverage.runsettings · .config/dotnet-tools.json (dotnet-ef, reportgenerator)
+│  ├─ src/
+│  │  ├─ Library.Domain/          entities & invariants · Identity / Catalog / Circulation
+│  │  ├─ Library.Application/     services · DTOs · validators · repository interfaces
+│  │  ├─ Library.Infrastructure/  DbContext · configurations · Migrations/ · repositories · BCrypt · JWT · migrator
+│  │  └─ Library.Api/             controllers · auth policies · error handling · Program.cs
+│  ├─ tests/
+│  │  ├─ Library.UnitTests/         96 tests
+│  │  └─ Library.IntegrationTests/  125 tests (real PostgreSQL)
+│  └─ Dockerfile
+├─ frontend/
+│  ├─ src/  api/ · auth/ · app/ · components/ · features/{auth,dashboard,catalog,loans,inventory,circulation,users}
+│  ├─ e2e/  Playwright journeys · playwright.config.ts
+│  └─ Dockerfile · Dockerfile.e2e · nginx.conf
+├─ database/  schema.sql (generated) · seed.sql · tests/verify-constraints.sql
+├─ docker/pgadmin/servers.json
+├─ docs/      architecture · api · erd · testing · requirements · phase logs 01–12
+├─ docker-compose.yml · .env.example
+└─ README.md
 ```
 
-**Levels:** expected outcomes (400/404/409) are logged once at *Information* by `GlobalExceptionHandler`. **Error** means a real 500 and includes the stack trace. The framework's duplicate error logs for handled exceptions are switched off in `appsettings.json`.
-
-## 15. Testing
-| Suite | Command | Count |
+## 3. Technology stack and rationale
+| Layer | Technology | Why |
 |---|---|---|
-| Backend unit | `cd backend && dotnet test tests/Library.UnitTests` | 96 |
-| Backend integration (real PostgreSQL via Testcontainers) | `cd backend && dotnet test tests/Library.IntegrationTests` | 125 |
-| …without Docker / with an old Docker engine | `TEST_DB_CONNECTION="Host=localhost;Database=postgres;Username=postgres" dotnet test` | |
-| …fully in Docker (no .NET needed) | `docker compose --profile test run --rm tests` | 221 |
-| Frontend unit/component | `cd frontend && npm test` (coverage: `npm run test:coverage`) | 28 |
-| End-to-end (Playwright) | `docker compose --profile e2e run --rm e2e`, or locally `E2E_BASE_URL=http://localhost:5173 npm run e2e` | 10 |
+| API | **.NET 8, ASP.NET Core Web API, C# 12** | Mandated; mature, fast, first-class DI, middleware and OpenAPI |
+| ORM | **EF Core 8 + Npgsql** | LINQ → parameterized SQL, migrations, projections; raw SQL where needed (row locks) |
+| Database | **PostgreSQL 17** + **pgAdmin 4** | Mandated; partial unique indexes, deferrable constraints, `citext`, `pg_trgm` and ICU collations are all used |
+| Auth | **JWT Bearer** (HS256), **BCrypt.Net-Next** | Mandated; stateless tokens, slow salted password hashing |
+| Validation | **FluentValidation** | Testable rules outside controllers |
+| Logging | **Serilog** | Structured logs, request logging, correlation IDs |
+| API docs | **Swashbuckle (Swagger UI)** | Interactive docs with a JWT "Authorize" button |
+| Frontend | **React 19 + TypeScript**, **Vite 7** | Mandated; type safety; fast tooling |
+| UI kit | **MUI 7** | Accessible, responsive components (tables, autocomplete, dialogs, drawer) |
+| State | **TanStack Query** (server state), React Context (session), **URL** (filters), **React Hook Form + Zod** (forms) | The right tool for each kind of state, without a global store |
+| HTTP | **Axios** | Interceptors for the token, 401 handling and error normalization |
+| Tests | **xUnit**, Shouldly, NSubstitute, **Testcontainers**, WebApplicationFactory · **Vitest** + Testing Library · **Playwright** | Unit → integration → E2E pyramid against a real database and browser |
+| Delivery | **Docker** + **Docker Compose**, nginx | One command on macOS/Windows; production-like topology |
 
-The suites cover auth and the RBAC matrix, CRUD, every search filter and sort order, borrowing and returning rules, history, **concurrency** (20 parallel borrowers for the last copy → exactly one loan), **database constraints** and the **seed script**.
+The trade-offs behind each choice are written up in [docs/architecture.md](docs/architecture.md) and the phase logs.
 
-Backend coverage is **94.8% of lines**. The strategy, conventions and coverage commands are in **[docs/testing.md](docs/testing.md)**.
-
-## 16. Example test accounts
-Created by the demo seed. **For development and demos only.**
-
-| Role | Email | Password | Can… |
-|---|---|---|---|
-| Admin | `admin@library.local` | `Admin123!` | everything a librarian can, plus manage users and roles |
-| Librarian | `librarian@library.local` | `Librarian123!` | manage inventory, lend and return at the desk, view all history |
-| Member | `alice@library.local` | `Member123!` | search, borrow, return, own history (has active and overdue loans) |
-| Member | `bob@library.local` | `Member123!` | same (holds the only copy of *The Hitchhiker's Guide*) |
-
-You can also register new member accounts from the sign-in page.
-
-## 17. Assumptions & design decisions
+## 4. Assumptions and design decisions
 These assumptions were approved in Phase 1:
 
 | # | Assumption / decision |
@@ -380,7 +262,125 @@ The independent code review and its outcomes are in [docs/phase-12-review.md](do
 
 ---
 
-## Troubleshooting
+## 5. Project overview
+A library has **book titles**, each with one or more **physical copies** stored on **shelves**.
+- **Members** search the catalog, borrow available copies, return them, and see their history.
+- **Librarians and administrators** manage the inventory, lend copies at the desk, process returns and review the complete transaction history.
+- **Administrators** also manage user accounts.
+
+The system guarantees that **a physical copy can never be lent to two people at once**, even when many requests arrive at the same moment.
+
+## 6. Functional features
+| Area | Features |
+|---|---|
+| **Authentication & authorization** | Registration and login, JWT access tokens, BCrypt password hashing, roles **Admin / Librarian / Member**, policy-based authorization on every endpoint, login rate limiting |
+| **Inventory** | Books with ISBN (validated, normalized), title, ordered authors, publisher, publication year, multiple categories, description. Physical copies with barcode, shelf/location and status (Available, OnLoan, Maintenance, Lost). Create, update and (soft) delete. Authors, publishers, categories and shelves management |
+| **Search & filtering** | Server-side search by title, author and ISBN. **Multi-select boolean category filters: ANY (OR), ALL (AND), EXCLUDE (NOT).** Multiple availability statuses (OR). Sorting A–Z / Z–A by title, author last name or author full name. Pagination |
+| **Borrowing & returning** | Members borrow any available copy of a title; librarians lend a specific copy by barcode. Unavailable copies are refused. Records the borrow date, due date (14 days) and current borrower. Max 5 active loans; no duplicate active loan of the same title. Returns update availability and record the return date and who received it |
+| **Transaction history** | Complete history (user, book, copy, borrow, due and return dates, status Active/Overdue/Returned) with filters, sorting and paging. Personal history for members |
+| **Dashboard** | Members: current, overdue and due-soon loans. Staff: inventory and circulation statistics, most overdue loans, recent transactions |
+| **UI** | Responsive layout (desktop drawer, mobile menu), role-based navigation, form validation, loading/error/empty states, toasts, URL-bookmarkable searches |
+
+## 7. Database design overview
+| Table | Purpose |
+|---|---|
+| `roles`, `users` | Accounts and roles (Admin, Librarian, Member); `citext` email, unique case-insensitively |
+| `books` | **Titles**: ISBN (normalized, unique among active titles), title, publisher, year, soft delete |
+| `book_authors` | Many-to-many with `author_order` (1 = primary author, used for sorting) |
+| `book_categories` | Many-to-many (enables AND / OR / NOT filters) |
+| `book_copies` | **Physical copies**: barcode, shelf, status, soft delete |
+| `authors`, `publishers`, `categories`, `shelves` | Reference data |
+| `loans` | One row per borrow/return transaction: who borrowed, who issued, who received the return, dates, status |
+
+Integrity is enforced **in the database**, not only in code:
+- **Partial unique indexes:** one *open* loan per copy, and per user per title.
+- **Composite foreign key:** a loan's book always matches its copy's book.
+- **CHECK constraints:** statuses, dates, ISBN format.
+- **`RESTRICT` foreign keys + soft delete:** history can never be lost.
+- **Trigram (GIN) indexes:** fast "contains" search.
+
+Details: [docs/erd.md](docs/erd.md) · creation script: [database/schema.sql](database/schema.sql).
+
+## 8. Entity relationship diagram
+```mermaid
+erDiagram
+  roles ||--o{ users : has
+  users ||--o{ loans : borrows
+  publishers ||--o{ books : publishes
+  books ||--|{ book_authors : ""
+  authors ||--o{ book_authors : ""
+  books ||--o{ book_categories : ""
+  categories ||--o{ book_categories : ""
+  books ||--o{ book_copies : "has copies"
+  shelves ||--o{ book_copies : stores
+  book_copies ||--o{ loans : "lent in"
+```
+The full ERD with columns, keys and every constraint is in **[docs/erd.md](docs/erd.md)**.
+
+## 9. API documentation
+- **Swagger UI:** http://localhost:8081/swagger/index.html (Docker; the port is `API_PORT` in `.env`) or http://localhost:5080/swagger (`dotnet run`).
+
+  To try the APIs, follow these steps:
+  1. Expand **Auth → `POST /api/v1/auth/login` → Try it out**.
+  2. Replace the example body with:
+     ```json
+     { "email": "admin@library.local", "password": "Admin123!" }
+     ```
+     Then click **Execute**.
+  3. Copy the `accessToken` value from the response, without the quotes.
+  4. Click the green **Authorize** 🔒 button at the top right, paste the token, then click **Authorize → Close**.
+  5. Now **Try it out** works on any endpoint, for example `GET /api/v1/books` or `GET /api/v1/loans`.
+- **Reference:** [docs/api.md](docs/api.md) covers every endpoint, the role required, search and history parameters, error format and status codes, and curl examples.
+
+Errors always use RFC 7807 **ProblemDetails**, including a `correlationId` that matches the server logs.
+
+## 10. Logs (Serilog)
+Every log event goes to the **console** (readable text) and to a daily **JSON file** (`library-api-YYYYMMDD.json`, one event per line, kept 14 days).
+
+| Running with | Console | JSON files |
+|---|---|---|
+| Docker | `docker compose logs -f api` (or Docker Desktop → Containers → api → Logs) | Inside the container at `/app/logs/`. Copy to your machine with `docker compose cp api:/app/logs ./api-logs` (git-ignored). Removed by `docker compose down` |
+| `dotnet run` | the terminal | `backend/src/Library.Api/logs/` |
+
+```bash
+docker compose logs api --since 30m | grep -v /health              # hide the 10-second health checks
+docker compose logs api | grep <correlationId>                      # every line of one request
+jq 'select(.["@l"]=="Error")' api-logs/library-api-*.json           # real failures only
+```
+**Time zone:** the console shows times in the `TZ` set in `.env` (e.g. `Asia/Bangkok`). The JSON files always use **UTC** (`@t` ends in `Z`), the standard for machine-readable logs. To read them in Thailand time (UTC+7):
+```bash
+jq -r '[(.["@t"][0:19]+"Z" | fromdateiso8601 + 25200 | strftime("%Y-%m-%d %H:%M:%S")), (.["@l"] // "INF"), (.StatusCode // ""), (.RequestPath // .["@mt"][0:60])] | @tsv' api-logs/library-api-*.json
+```
+
+**Levels:** expected outcomes (400/404/409) are logged once at *Information* by `GlobalExceptionHandler`. **Error** means a real 500 and includes the stack trace. The framework's duplicate error logs for handled exceptions are switched off in `appsettings.json`.
+
+## 11. Testing
+| Suite | Command | Count |
+|---|---|---|
+| Backend unit | `cd backend && dotnet test tests/Library.UnitTests` | 96 |
+| Backend integration (real PostgreSQL via Testcontainers) | `cd backend && dotnet test tests/Library.IntegrationTests` | 125 |
+| …without Docker / with an old Docker engine | `TEST_DB_CONNECTION="Host=localhost;Database=postgres;Username=postgres" dotnet test` | |
+| …fully in Docker (no .NET needed) | `docker compose --profile test run --rm tests` | 221 |
+| Frontend unit/component | `cd frontend && npm test` (coverage: `npm run test:coverage`) | 28 |
+| End-to-end (Playwright) | `docker compose --profile e2e run --rm e2e`, or locally `E2E_BASE_URL=http://localhost:5173 npm run e2e` | 10 |
+
+The suites cover auth and the RBAC matrix, CRUD, every search filter and sort order, borrowing and returning rules, history, **concurrency** (20 parallel borrowers for the last copy → exactly one loan), **database constraints** and the **seed script**.
+
+Backend coverage is **94.8% of lines**. The strategy, conventions and coverage commands are in **[docs/testing.md](docs/testing.md)**.
+
+## 12. Example test accounts
+Created by the demo seed. **For development and demos only.**
+
+| Role | Email | Password | Can… |
+|---|---|---|---|
+| Admin | `admin@library.local` | `Admin123!` | everything a librarian can, plus manage users and roles |
+| Librarian | `librarian@library.local` | `Librarian123!` | manage inventory, lend and return at the desk, view all history |
+| Member | `alice@library.local` | `Member123!` | search, borrow, return, own history (has active and overdue loans) |
+| Member | `bob@library.local` | `Member123!` | same (holds the only copy of *The Hitchhiker's Guide*) |
+
+You can also register new member accounts from the sign-in page.
+
+## 13. Troubleshooting
 | Symptom | Fix |
 |---|---|
 | `port is already allocated` | Change `WEB_PORT` / `API_PORT` / `PGADMIN_PORT` / `DB_PORT` in `.env` |
@@ -393,7 +393,7 @@ The independent code review and its outcomes are in [docs/phase-12-review.md](do
 | pgAdmin asks for the server password | It's `POSTGRES_PASSWORD` from `.env` |
 | Windows: odd line-ending errors | Clone with Git's default settings; `.gitattributes` enforces LF where it matters |
 
-## How it was built
+## 14. How it was built
 The project was developed in 12 reviewed phases, each with a learning log explaining the objective, design decisions, alternatives, verification and lessons learned:
 
 | Phase | Log |
