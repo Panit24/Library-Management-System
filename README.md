@@ -309,6 +309,11 @@ docker compose logs api --since 30m | grep -v /health              # hide the 10
 docker compose logs api | grep <correlationId>                      # every line of one request
 jq 'select(.["@l"]=="Error")' api-logs/library-api-*.json           # real failures only
 ```
+**Time zone:** the console shows times in the `TZ` set in `.env` (e.g. `Asia/Bangkok`). The JSON files always use **UTC** (`@t` ends in `Z`), the standard for machine-readable logs. To read them in Thailand time (UTC+7):
+```bash
+jq -r '[(.["@t"][0:19]+"Z" | fromdateiso8601 + 25200 | strftime("%Y-%m-%d %H:%M:%S")), (.["@l"] // "INF"), (.StatusCode // ""), (.RequestPath // .["@mt"][0:60])] | @tsv' api-logs/library-api-*.json
+```
+
 **Levels:** expected outcomes (400/404/409) are logged once at *Information* by `GlobalExceptionHandler`. **Error** means a real 500 and includes the stack trace. The framework's duplicate error logs for handled exceptions are switched off in `appsettings.json`.
 
 ## 15. Testing

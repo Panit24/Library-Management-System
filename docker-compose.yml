@@ -56,6 +56,8 @@ services:
       ReverseProxy__TrustForwardedHeaders: "true"
       RateLimiting__AuthPermitLimit: ${AUTH_RATE_LIMIT:-30}
       Cors__AllowedOrigins__0: http://localhost:${WEB_PORT:-3000}
+      # Time zone for LOG timestamps only. All business dates (loans, due dates) are UTC in code and database.
+      TZ: ${TZ:-UTC}
     ports:
       # Host-only (Swagger for developers). The public entry point is nginx on WEB_PORT; publishing the API on all
       # interfaces would let clients bypass the proxy and forge X-Forwarded-For (rate-limit evasion).
