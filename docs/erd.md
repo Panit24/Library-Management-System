@@ -2,6 +2,8 @@
 
 The source of truth for the schema is the EF Core model in
 [`backend/src/Library.Infrastructure/Persistence`](../backend/src/Library.Infrastructure/Persistence).
+Editable diagram for draw.io: [`erd.drawio`](erd.drawio).
+
 [`database/schema.sql`](../database/schema.sql) is generated from it with `dotnet ef migrations script --idempotent`.
 
 ```mermaid
